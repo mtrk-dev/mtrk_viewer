@@ -119,10 +119,15 @@ function plot_sequence(data) {
                 let counter = steps_to_plot[block_name]["counter"];
                 let reps = steps_to_plot[block_name]["reps"];
                 let block_steps = steps_to_plot[block_name]["steps"];
-                counter_to_rep[counter] = reps;
-                for (let rep=0; rep<reps; rep++) {
+                // rep=0 debe procesarse primero; splice(0,0,...) inserta al inicio, así que iterar al revés
+                for (let rep=reps-1; rep>=0; rep--) {
                     let block_steps_copy = JSON.parse(JSON.stringify(block_steps));
                     block_steps_copy[block_steps_copy.length - 1]["counter"] = counter;
+                    // ctr(n) = current iteration index of loop n (0, 1, 2...), not the total reps
+                    let parent_ctr = item["_ctr"] || {};
+                    for (let s of block_steps_copy) {
+                        s["_ctr"] = { ...parent_ctr, [counter]: rep };
+                    }
                     steps.splice(0, 0, ...block_steps_copy);
                 }
             }
@@ -152,6 +157,11 @@ function plot_sequence(data) {
                 else if ("equation" in item["amplitude"]) {
                     var equation_name = item["amplitude"]["equation"]
                     var equation = data["equations"][equation_name]["equation"];
+                    if ("_ctr" in item) {
+                        for (let [k, v] of Object.entries(item["_ctr"])) {
+                            counter_to_rep[k] = v;
+                        }
+                    }
                     amplitude = evaluate_equation(equation, counter_to_rep, data["settings"]);
                     data["objects"][object]["amplitude"] = amplitude;
                 }
@@ -200,10 +210,6 @@ function plot_sequence(data) {
         } else if (item["action"] == "submit") {
             running_time += rep_max;
             rep_max = 0;
-            let counter = item["counter"];
-            if (counter > 0) {
-                counter_to_rep[counter] -= 1;
-            }
         }
     }
 
